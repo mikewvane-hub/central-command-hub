@@ -43,7 +43,7 @@ export const FLEET_PROJECTS = {
     category: 'Family Routines & Meal Planner',
     type: 'cloud',
     defaultPort: 443,
-    url: 'https://occasions-baptist-supplemental-grounds.trycloudflare.com/mackie/',
+    url: 'https://pearl-michael-limiting-certified.trycloudflare.com/mackie/',
     devUrl: 'http://localhost:3001/mackie/'
   },
   'daily-executive-briefing': {
@@ -53,7 +53,7 @@ export const FLEET_PROJECTS = {
     category: 'Chief of Staff Command',
     type: 'cloud',
     defaultPort: 443,
-    url: 'https://occasions-baptist-supplemental-grounds.trycloudflare.com/',
+    url: 'https://pearl-michael-limiting-certified.trycloudflare.com/',
     devUrl: 'http://localhost:3001/'
   },
   'family-road-trip-planner': {
@@ -63,7 +63,7 @@ export const FLEET_PROJECTS = {
     category: 'Overland Expedition Logistics',
     type: 'cloud',
     defaultPort: 443,
-    url: 'https://occasions-baptist-supplemental-grounds.trycloudflare.com/trip-planner/',
+    url: 'https://pearl-michael-limiting-certified.trycloudflare.com/trip-planner/',
     devUrl: 'http://localhost:3001/trip-planner/'
   },
   'baby-aiden-nrmc': {

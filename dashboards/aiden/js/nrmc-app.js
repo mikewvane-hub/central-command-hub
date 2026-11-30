@@ -127,7 +127,7 @@ class NrmcDashboardApp {
     if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
       return `http://localhost:3012${path}`;
     }
-    return `https://occasions-baptist-supplemental-grounds.trycloudflare.com${path}`;
+    return `https://pearl-michael-limiting-certified.trycloudflare.com${path}`;
   }
 
   // 3. Load State from LocalStorage / Server / Static Baseline

@@ -332,15 +332,15 @@ export class DashboardManager {
 
     const getInitialExecutiveUrl = () => {
       if (isLocalHostPage) return 'http://localhost:3001/';
-      return 'https://occasions-baptist-supplemental-grounds.trycloudflare.com/';
+      return 'https://pearl-michael-limiting-certified.trycloudflare.com/';
     };
     const getInitialTripUrl = () => {
       if (isLocalHostPage) return 'http://localhost:3001/trip-planner/';
-      return 'https://occasions-baptist-supplemental-grounds.trycloudflare.com/trip-planner/';
+      return 'https://pearl-michael-limiting-certified.trycloudflare.com/trip-planner/';
     };
     const getInitialMackieUrl = () => {
       if (isLocalHostPage) return 'http://localhost:3001/mackie/';
-      return 'https://occasions-baptist-supplemental-grounds.trycloudflare.com/mackie/';
+      return 'https://pearl-michael-limiting-certified.trycloudflare.com/mackie/';
     };
 
     const sanitizeFinancialUrl = () => {
@@ -525,9 +525,9 @@ export class DashboardManager {
 
       const fleet = data.dailyFleet;
       this.tunnelUrls = {
-        executive: fleet.executiveUrl || 'https://occasions-baptist-supplemental-grounds.trycloudflare.com/',
-        trip: fleet.tripUrl || 'https://occasions-baptist-supplemental-grounds.trycloudflare.com/trip-planner/',
-        mackie: fleet.mackieUrl || 'https://occasions-baptist-supplemental-grounds.trycloudflare.com/mackie/'
+        executive: fleet.executiveUrl || 'https://pearl-michael-limiting-certified.trycloudflare.com/',
+        trip: fleet.tripUrl || 'https://pearl-michael-limiting-certified.trycloudflare.com/trip-planner/',
+        mackie: fleet.mackieUrl || 'https://pearl-michael-limiting-certified.trycloudflare.com/mackie/'
       };
 
       if (!isLocalHostPage) {
@@ -1662,6 +1662,25 @@ export class DashboardManager {
         });
         this.updateStatusBadge(probe.id, 'ONLINE', 200);
       } catch (err) {
+        // If ephemeral tunnel is offline (e.g. PC asleep), try Render cloud fallback before marking OFFLINE
+        if (probe.url && probe.url.includes('trycloudflare.com') && (probe.id === 'executive' || probe.id === 'trip' || probe.id === 'mackie')) {
+          const renderFallback =
+            probe.id === 'executive' ? 'https://daily-executive-dashboard.onrender.com/' :
+            probe.id === 'trip' ? 'https://daily-executive-dashboard.onrender.com/trip-planner/' :
+            'https://daily-executive-dashboard.onrender.com/mackie/';
+          try {
+            const fallbackRes = await fetch(renderFallback, {
+              mode: 'no-cors',
+              cache: 'no-store',
+              signal: AbortSignal.timeout(5000)
+            });
+            if (fallbackRes) {
+              this.urls[probe.id] = renderFallback;
+              this.updateStatusBadge(probe.id, 'CLOUD 24/7', 200);
+              return;
+            }
+          } catch (_) {}
+        }
         this.updateStatusBadge(probe.id, 'OFFLINE', 0);
       }
     });
