@@ -286,6 +286,11 @@ export class DashboardManager {
       try {
         const stored = localStorage.getItem(key);
         if (!stored) return defaultCloud;
+        // Purge dead onrender.com URLs (Render free tier suspended)
+        if (stored.includes('daily-executive-dashboard.onrender.com')) {
+          localStorage.removeItem(key);
+          return defaultCloud;
+        }
         const validation = validateDashboardUrl(stored);
         if (!validation.valid) {
           localStorage.setItem(key, defaultCloud);
@@ -325,6 +330,19 @@ export class DashboardManager {
     // Configurable URLs with localStorage persistence & scheme validation
     const isLocalHostPage = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
 
+    const getInitialExecutiveUrl = () => {
+      if (isLocalHostPage) return 'http://localhost:3001/';
+      return 'https://occasions-baptist-supplemental-grounds.trycloudflare.com/';
+    };
+    const getInitialTripUrl = () => {
+      if (isLocalHostPage) return 'http://localhost:3001/trip-planner/';
+      return 'https://occasions-baptist-supplemental-grounds.trycloudflare.com/trip-planner/';
+    };
+    const getInitialMackieUrl = () => {
+      if (isLocalHostPage) return 'http://localhost:3001/mackie/';
+      return 'https://occasions-baptist-supplemental-grounds.trycloudflare.com/mackie/';
+    };
+
     const sanitizeFinancialUrl = () => {
       const LOCAL_DEV_URL = 'http://localhost:3008/';
       const FALLBACK_STATIC_URL = './dashboards/financial/index.html?v=3.0.0';
@@ -342,11 +360,11 @@ export class DashboardManager {
       return FALLBACK_STATIC_URL;
     };
     this.urls = {
-      executive: sanitizeCloudUrl('hub_url_executive', 'https://daily-executive-dashboard.onrender.com/', isLocalHostPage),
+      executive: sanitizeCloudUrl('hub_url_executive', getInitialExecutiveUrl(), isLocalHostPage),
       rental: sanitizeCloudUrl('hub_url_rental', './dashboards/rental/index.html'),
       financial: sanitizeFinancialUrl(),
-      trip: sanitizeCloudUrl('hub_url_trip', 'https://daily-executive-dashboard.onrender.com/trip-planner/', isLocalHostPage),
-      mackie: sanitizeCloudUrl('hub_url_mackie', 'https://daily-executive-dashboard.onrender.com/mackie/', isLocalHostPage),
+      trip: sanitizeCloudUrl('hub_url_trip', getInitialTripUrl(), isLocalHostPage),
+      mackie: sanitizeCloudUrl('hub_url_mackie', getInitialMackieUrl(), isLocalHostPage),
       garage: sanitizeGarageUrl(),
       aiden: sanitizeCloudUrl('hub_url_aiden', './dashboards/aiden/index.html?v=2.9.2')
     };
@@ -456,14 +474,80 @@ export class DashboardManager {
     this.setupAlertCenter();
     this.loadExecutiveBriefing();
     this.syncUnifiedAlerts();
+    this.syncTunnelUrls();
     this.checkAllTelemetry();
     this.syncAllAlertsToVisualizer();
     this.scheduleBackgroundPreload();
 
-    // Periodic telemetry ping every 30 seconds
-    setInterval(() => this.checkAllTelemetry(), 30000);
-    // Periodic unified alert sync every 45 seconds
-    setInterval(() => this.syncUnifiedAlerts(), 45000);
+    // Page Visibility API: pause background polling when window is minimized or hidden
+    // Prevents Render compute exhaustion and preserves GitHub bandwidth
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+          // Tab became visible again: refresh telemetry and alerts immediately
+          this.checkAllTelemetry();
+          this.syncUnifiedAlerts();
+          this.syncTunnelUrls();
+        }
+      });
+    }
+
+    // Periodic telemetry ping every 60 seconds (throttled, only when tab is active)
+    setInterval(() => {
+      if (typeof document === 'undefined' || !document.hidden) {
+        this.checkAllTelemetry();
+      }
+    }, 60000);
+
+    // Periodic unified alert sync every 60 seconds (only when tab is active)
+    setInterval(() => {
+      if (typeof document === 'undefined' || !document.hidden) {
+        this.syncUnifiedAlerts();
+      }
+    }, 60000);
+
+    // Periodic tunnel synchronization every 90 seconds (only when tab is active)
+    setInterval(() => {
+      if (typeof document === 'undefined' || !document.hidden) {
+        this.syncTunnelUrls();
+      }
+    }, 90000);
+  }
+
+  async syncTunnelUrls() {
+    if (typeof document !== 'undefined' && document.hidden) return;
+    const isLocalHostPage = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+    try {
+      const resp = await fetch('/api/tunnels', { cache: 'no-store' });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      if (!data || !data.dailyFleet) return;
+
+      const fleet = data.dailyFleet;
+      this.tunnelUrls = {
+        executive: fleet.executiveUrl || 'https://occasions-baptist-supplemental-grounds.trycloudflare.com/',
+        trip: fleet.tripUrl || 'https://occasions-baptist-supplemental-grounds.trycloudflare.com/trip-planner/',
+        mackie: fleet.mackieUrl || 'https://occasions-baptist-supplemental-grounds.trycloudflare.com/mackie/'
+      };
+
+      if (!isLocalHostPage) {
+        if (fleet.executiveUrl) this.urls.executive = fleet.executiveUrl;
+        if (fleet.tripUrl) this.urls.trip = fleet.tripUrl;
+        if (fleet.mackieUrl) this.urls.mackie = fleet.mackieUrl;
+
+        ['executive', 'trip', 'mackie'].forEach(deckId => {
+          const iframe = document.getElementById(`iframe-${deckId}`);
+          if (iframe && this.urls[deckId]) {
+            iframe.setAttribute('data-src', this.urls[deckId]);
+            if (iframe.src && (iframe.src.includes('localhost') || iframe.src.includes('onrender.com'))) {
+              iframe.src = this.urls[deckId];
+            }
+          }
+        });
+      }
+    } catch (e) {
+      console.warn('[DashboardManager] Tunnel sync bypassed:', e.message);
+    }
   }
 
   isTrustedCrossFrameMessage(event) {
@@ -498,6 +582,8 @@ export class DashboardManager {
         if (senderOrigin.opaque) return false;
         const selfOrigin = Origin.from(self);
         if (senderOrigin.isSameOrigin(selfOrigin)) return true;
+        const senderStr = senderOrigin.toString();
+        if (senderStr.includes('.trycloudflare.com')) return true;
         return allowedOriginUrls.some((url) => senderOrigin.isSameOrigin(Origin.from(url)));
       }
 
@@ -505,6 +591,7 @@ export class DashboardManager {
       if (!rawOrigin || rawOrigin === 'null') return false;
       const candidateUrl = new URL(rawOrigin);
       if (candidateUrl.origin === 'null') return false;
+      if (candidateUrl.hostname.endsWith('.trycloudflare.com')) return true;
       if (window.location?.origin && window.location.origin !== 'null' && candidateUrl.origin === window.location.origin) {
         return true;
       }
@@ -1174,9 +1261,6 @@ export class DashboardManager {
     // Route to appropriate deck and view
     if (deckId === 'executive' || deckId === 'fleet' || deckId === 'health' || deckId === 'academic' || deckId === 'family') {
       this.switchDeck('executive');
-      if (deckId !== 'executive') {
-        setTimeout(() => this.openExecutiveBriefing(), 250);
-      }
     } else {
       this.switchDeck(deckId);
     }
@@ -1232,6 +1316,18 @@ export class DashboardManager {
           this.switchDeck(deckId, true);
         }
       });
+
+      // Smart hover intent prefetch: starts loading iframe only if user hovers >250ms
+      let hoverTimer = null;
+      tab.addEventListener('mouseenter', () => {
+        const deckId = tab.dataset.deck;
+        if (deckId && deckId !== 'core' && deckId !== 'telemetry') {
+          hoverTimer = setTimeout(() => this.ensureIframeLoaded(deckId), 250);
+        }
+      });
+      tab.addEventListener('mouseleave', () => {
+        if (hoverTimer) clearTimeout(hoverTimer);
+      });
     });
   }
 
@@ -1245,6 +1341,17 @@ export class DashboardManager {
           this.switchDeck(deckId);
         }
       });
+
+      let hoverTimer = null;
+      card.addEventListener('mouseenter', () => {
+        const deckId = card.dataset.deck;
+        if (deckId && deckId !== 'core' && deckId !== 'telemetry') {
+          hoverTimer = setTimeout(() => this.ensureIframeLoaded(deckId), 250);
+        }
+      });
+      card.addEventListener('mouseleave', () => {
+        if (hoverTimer) clearTimeout(hoverTimer);
+      });
     });
 
     const directButtons = document.querySelectorAll('.launch-btn');
@@ -1256,6 +1363,17 @@ export class DashboardManager {
           sfx.playWarp();
           this.switchDeck(deckId);
         }
+      });
+
+      let hoverTimer = null;
+      btn.addEventListener('mouseenter', () => {
+        const deckId = btn.dataset.deck;
+        if (deckId && deckId !== 'core' && deckId !== 'telemetry') {
+          hoverTimer = setTimeout(() => this.ensureIframeLoaded(deckId), 250);
+        }
+      });
+      btn.addEventListener('mouseleave', () => {
+        if (hoverTimer) clearTimeout(hoverTimer);
       });
     });
   }
@@ -1383,25 +1501,8 @@ export class DashboardManager {
   }
 
   scheduleBackgroundPreload() {
-    const queue = ['rental', 'financial', 'garage', 'executive', 'trip', 'mackie', 'aiden'];
-    let idx = 0;
-    const preloadNext = () => {
-      if (idx >= queue.length) return;
-      const deckId = queue[idx++];
-      const iframe = document.getElementById(`iframe-${deckId}`);
-      if (iframe) {
-        const currentSrc = iframe.getAttribute('src');
-        if (!currentSrc || currentSrc === 'about:blank') {
-          const targetUrl = this.urls[deckId] || iframe.getAttribute('data-src');
-          if (targetUrl) {
-            iframe.src = targetUrl;
-          }
-        }
-      }
-      setTimeout(preloadNext, 2500);
-    };
-    // Delay initial background preloading until 3.5s after boot to ensure 60 FPS 3D core stabilization
-    setTimeout(preloadNext, 3500);
+    // Eager preload eliminated to preserve GitHub Pages bandwidth and prevent Render wake-up loops.
+    // All 7 dashboards now load on-demand when clicked, or prefetch seamlessly on 250ms hover intent.
   }
 
   ensureIframeLoaded(deckId) {
@@ -1412,7 +1513,10 @@ export class DashboardManager {
     if (!targetUrl) return;
 
     const currentSrc = iframe.getAttribute('src');
-    if (!currentSrc || currentSrc === 'about:blank' || iframe.src === 'about:blank') {
+    const isBlank = !currentSrc || currentSrc === 'about:blank' || iframe.src === 'about:blank';
+    const isRenderDead = iframe.src && iframe.src.includes('onrender.com');
+
+    if (isBlank || isRenderDead) {
       iframe.src = targetUrl;
     } else if (deckId === 'garage') {
       const hasLocalhostMismatch = iframe.src.includes('localhost') && window.location.hostname !== 'localhost';
@@ -1427,6 +1531,12 @@ export class DashboardManager {
     } else if (deckId === 'aiden') {
       const hasLocalhostOrPort = iframe.src.includes('localhost:3012') || iframe.src.includes(':3012');
       if (hasLocalhostOrPort || !iframe.src.includes('/dashboards/aiden')) {
+        iframe.src = targetUrl;
+      }
+    } else if (deckId === 'executive' || deckId === 'trip' || deckId === 'mackie') {
+      const targetBase = targetUrl.split('?')[0].replace(/\/+$/, '');
+      const currentBase = (iframe.src || '').split('?')[0].replace(/\/+$/, '');
+      if (targetBase && currentBase && targetBase !== currentBase) {
         iframe.src = targetUrl;
       }
     }
@@ -1482,6 +1592,7 @@ export class DashboardManager {
   }
 
   async checkAllTelemetry() {
+    if (typeof document !== 'undefined' && document.hidden) return;
     const isStaticHost = window.location.protocol === 'file:' || window.location.hostname.endsWith('.github.io');
 
     // 1. Check local server telemetry endpoint first if available
@@ -1491,8 +1602,15 @@ export class DashboardManager {
         if (resp.ok) {
           const data = await resp.json();
           if (data.results && Array.isArray(data.results)) {
+            const isLocalHostPage = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
             data.results.forEach(res => {
               this.updateStatusBadge(res.id, res.status, res.statusCode);
+              if (res.activeUrl && (res.id === 'executive' || res.id === 'trip' || res.id === 'mackie')) {
+                const current = this.urls[res.id];
+                if (!current || current.includes('onrender.com')) {
+                  this.urls[res.id] = isLocalHostPage ? res.activeUrl : (res.tunnelUrl || res.activeUrl);
+                }
+              }
             });
             return;
           }
@@ -1865,6 +1983,7 @@ export class DashboardManager {
   }
 
   async syncUnifiedAlerts() {
+    if (typeof document !== 'undefined' && document.hidden) return;
     try {
       const resp = await fetch('/api/alerts', { cache: 'no-store' });
       if (resp.ok) {

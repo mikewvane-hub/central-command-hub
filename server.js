@@ -38,7 +38,7 @@ app.use((req, res, next) => {
   // Explicit CSP frame-ancestors: restricts framing to trusted origins and local host
   res.setHeader(
     'Content-Security-Policy',
-    "frame-ancestors 'self' http://localhost:* http://127.0.0.1:* https://*.onrender.com;"
+    "frame-ancestors 'self' http://localhost:* http://127.0.0.1:* https://*.onrender.com https://*.trycloudflare.com;"
   );
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -96,13 +96,47 @@ app.get('/api/network-info', (req, res) => {
 
 app.get('/favicon.ico', (req, res) => res.sendStatus(204));
 
+// Endpoint to inspect active Cloudflare tunnels for satellite fleet & hub
+app.get('/api/tunnels', (req, res) => {
+  try {
+    const fleetTunnelFile = path.join(__dirname, 'core_state', 'tunnel_url.json');
+    const hubTunnelFile = path.join(__dirname, 'core_state', 'hub_tunnel_url.json');
+    let dailyFleet = null;
+    let hub = null;
+    if (fs.existsSync(fleetTunnelFile)) {
+      dailyFleet = JSON.parse(fs.readFileSync(fleetTunnelFile, 'utf-8'));
+    }
+    if (fs.existsSync(hubTunnelFile)) {
+      hub = JSON.parse(fs.readFileSync(hubTunnelFile, 'utf-8'));
+    }
+    res.json({
+      success: true,
+      timestamp: new Date().toISOString(),
+      dailyFleet,
+      hub
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // Telemetry endpoint to test reachability of the 7 dashboards
 app.get('/api/telemetry', async (req, res) => {
+  const fleetTunnelFile = path.join(__dirname, 'core_state', 'tunnel_url.json');
+  let tunnelData = null;
+  try {
+    if (fs.existsSync(fleetTunnelFile)) {
+      tunnelData = JSON.parse(fs.readFileSync(fleetTunnelFile, 'utf-8'));
+    }
+  } catch (e) {}
+
   const dashboards = [
     {
       id: 'executive',
       name: 'Executive Daily Briefing',
       url: 'https://daily-executive-dashboard.onrender.com/',
+      fallbackUrl: 'http://127.0.0.1:3001/',
+      tunnelUrl: tunnelData?.executiveUrl || null,
       type: 'cloud'
     },
     {
@@ -122,12 +156,16 @@ app.get('/api/telemetry', async (req, res) => {
       id: 'trip',
       name: 'Rainier Basecamp // Overland & Trip Planner',
       url: 'https://daily-executive-dashboard.onrender.com/trip-planner/',
+      fallbackUrl: 'http://127.0.0.1:3001/trip-planner/',
+      tunnelUrl: tunnelData?.tripUrl || null,
       type: 'cloud'
     },
     {
       id: 'mackie',
       name: "Mackie's Daily Board • Calendar & Meal Planner",
       url: 'https://daily-executive-dashboard.onrender.com/mackie/',
+      fallbackUrl: 'http://127.0.0.1:3001/mackie/',
+      tunnelUrl: tunnelData?.mackieUrl || null,
       type: 'cloud'
     },
     {
@@ -175,13 +213,31 @@ app.get('/api/telemetry', async (req, res) => {
         }
         if (dash.fallbackUrl) {
           const fallbackRes = await probeUrl(dash.fallbackUrl, 1500);
-          return {
-            ...dash,
-            status: fallbackRes.status >= 200 && fallbackRes.status < 400 ? 'ONLINE' : 'ERROR',
-            statusCode: fallbackRes.status,
-            mode: 'static-fallback',
-            latencyMs: Date.now() - startTime
-          };
+          if (fallbackRes.status >= 200 && fallbackRes.status < 400) {
+            return {
+              ...dash,
+              status: 'ONLINE',
+              statusCode: fallbackRes.status,
+              mode: 'local-fallback',
+              activeUrl: dash.fallbackUrl,
+              latencyMs: Date.now() - startTime
+            };
+          }
+        }
+        if (dash.tunnelUrl) {
+          try {
+            const tunnelRes = await probeUrl(dash.tunnelUrl, 2000);
+            if (tunnelRes.status >= 200 && tunnelRes.status < 400) {
+              return {
+                ...dash,
+                status: 'ONLINE',
+                statusCode: tunnelRes.status,
+                mode: 'tunnel-fallback',
+                activeUrl: dash.tunnelUrl,
+                latencyMs: Date.now() - startTime
+              };
+            }
+          } catch (tErr) {}
         }
         return {
           ...dash,
@@ -198,13 +254,27 @@ app.get('/api/telemetry', async (req, res) => {
                 ...dash,
                 status: 'ONLINE',
                 statusCode: fallbackRes.status,
-                mode: 'static-fallback',
+                mode: 'local-fallback',
+                activeUrl: dash.fallbackUrl,
                 latencyMs: Date.now() - startTime
               };
             }
-          } catch (fallbackErr) {
-            // Static fallback also unreachable
-          }
+          } catch (fallbackErr) {}
+        }
+        if (dash.tunnelUrl) {
+          try {
+            const tunnelRes = await probeUrl(dash.tunnelUrl, 2000);
+            if (tunnelRes.status >= 200 && tunnelRes.status < 400) {
+              return {
+                ...dash,
+                status: 'ONLINE',
+                statusCode: tunnelRes.status,
+                mode: 'tunnel-fallback',
+                activeUrl: dash.tunnelUrl,
+                latencyMs: Date.now() - startTime
+              };
+            }
+          } catch (tErr) {}
         }
         return {
           ...dash,
@@ -247,22 +317,27 @@ app.get('/api/briefing', (req, res) => {
       const data = JSON.parse(fs.readFileSync(STATE_FILE, 'utf-8'));
       const briefing = data.executive_briefing || {};
 
-      // Enrich with Baby Aiden weekly sorties if active in upcoming 7 days
+      // Enrich with Baby Aiden weekly sorties & 14-day tasks
       try {
         const aidenPath = getAidenStatePath();
         if (aidenPath && fs.existsSync(aidenPath)) {
           const aState = JSON.parse(fs.readFileSync(aidenPath, 'utf-8'));
           const dob = aState.profile?.dob || '2026-11-06';
-          const now = new Date();
-          now.setHours(0, 0, 0, 0);
+          const dobParts = dob.split('-').map(Number);
+          const nowDate = new Date();
+          const todayUtc = Date.UTC(nowDate.getUTCFullYear(), nowDate.getUTCMonth(), nowDate.getUTCDate());
 
           function addDaysH(dateStr, days) {
-            const parts = dateStr.split('-');
-            const d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10) + days);
-            const y = d.getFullYear();
-            const m = String(d.getMonth() + 1).padStart(2, '0');
-            const day = String(d.getDate()).padStart(2, '0');
-            return `${y}-${m}-${day}`;
+            const parts = dateStr.split('-').map(Number);
+            const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + days));
+            return d.toISOString().slice(0, 10);
+          }
+
+          function diffDaysUtc(targetDateStr) {
+            if (!targetDateStr) return null;
+            const p = targetDateStr.slice(0, 10).split('-').map(Number);
+            const targetUtc = Date.UTC(p[0], p[1] - 1, p[2]);
+            return Math.round((targetUtc - todayUtc) / (1000 * 60 * 60 * 24));
           }
 
           const taskSpecs = {
@@ -278,40 +353,112 @@ app.get('/api/briefing', (req, res) => {
             'B3': { days: 7, title: 'Verify SGLI / FSGLI Automatic Child Coverage ($10k)' },
             'B4': { days: 35, title: 'Update DD Form 93 Record of Emergency Data' },
             'B5': { days: 40, title: 'Verify IPPS-A Dependent Profile & BAH Rate' },
+            'C1': { days: 42, title: 'Infant U.S. Passport DS-11 Application' },
+            'C2': { days: 40, title: 'Infant 2x2 Passport Photo (White Backdrop)' },
+            'C3': { days: 42, title: 'Notarized DS-3053 Statement of Consent' },
+            'C4': { days: 35, title: 'Equifax Minor Credit Freeze' },
+            'C5': { days: 35, title: 'Experian Minor Credit Freeze' },
+            'C6': { days: 35, title: 'TransUnion Minor Credit Freeze' },
+            'C7': { days: 35, title: 'ChexSystems Minor Banking Block' },
             'D1': { days: 35, title: 'IRS Child Tax Credit W-4 Step 3 via myPay' },
             'D2': { days: 60, title: 'DCFSA 60-Day QLE Enrollment (Deadline 2027-01-05)' },
             'D3': { days: 35, title: 'Open 529 College Savings Plan (Post-SSN)' },
+            'D4': { days: 45, title: 'UTMA Custodial Brokerage Account Setup' },
+            'D5': { days: 365 * 13, title: 'Authorized User Age 13 Credit Engine' },
             'D6': { days: 35, title: 'Open Trump Account ($1,000 Treasury Pilot / IRS Form 4547)' }
           };
 
           const rapidsAppt = aState.command_anchors?.rapids_appointment?.scheduled_date;
-          if (rapidsAppt) taskSpecs['B1'].customDate = rapidsAppt.slice(0, 10);
+          if (rapidsAppt && taskSpecs['B1']) taskSpecs['B1'].customDate = rapidsAppt.slice(0, 10);
 
           if (!Array.isArray(briefing.upcoming_7d_milestones)) {
             briefing.upcoming_7d_milestones = [];
           }
+          if (!Array.isArray(briefing.upcoming_14d_tasks)) {
+            briefing.upcoming_14d_tasks = [];
+          }
+          if (!briefing.aiden_nrmc || typeof briefing.aiden_nrmc !== 'object') {
+            briefing.aiden_nrmc = { profile: aState.profile || {} };
+          }
 
-          // Remove any stale Baby Aiden items before re-injecting fresh current-week ones
+          // Remove any stale Baby Aiden items before re-injecting fresh current-window ones
           briefing.upcoming_7d_milestones = briefing.upcoming_7d_milestones.filter(m => m.category !== 'Baby Aiden');
+          briefing.upcoming_14d_tasks = briefing.upcoming_14d_tasks.filter(m => m.category !== 'Baby Aiden');
 
+          const fresh14dTasks = [];
+
+          // 1. Module tasks
           Object.values(aState.modules || {}).forEach(mod => {
             if (Array.isArray(mod.tasks)) {
               mod.tasks.forEach(t => {
+                if (t.status === 'COMPLETE' || t.status === 'ADMINISTERED') return;
                 const spec = taskSpecs[t.id];
-                if (!spec) return;
-                const calDate = spec.customDate || addDaysH(dob, spec.days || 0);
-                const targetDateObj = new Date(calDate + 'T00:00:00');
-                const diffDays = Math.round((targetDateObj - now) / (1000 * 60 * 60 * 24));
-                if (diffDays >= -14 && diffDays <= 14 && t.status !== 'COMPLETE') {
+                const calDate = t.target_date || t.due_date || (spec ? (spec.customDate || addDaysH(dob, spec.days || 0)) : null);
+                if (!calDate) return;
+                const diffDays = diffDaysUtc(calDate);
+                if (diffDays === null) return;
+
+                if (diffDays >= -14 && diffDays <= 14) {
                   const statusLbl = diffDays > 0 ? `T-${diffDays}d` : (diffDays === 0 ? 'TODAY' : `DUE +${Math.abs(diffDays)}d`);
-                  briefing.upcoming_7d_milestones.push({
+                  const taskTitle = t.title || spec?.title || t.id;
+                  const item = {
+                    id: t.id,
                     category: 'Baby Aiden',
-                    detail: `${spec.title} (Target ${calDate} • ${statusLbl})`
-                  });
+                    priority: t.priority || 'HIGH',
+                    status: t.status || 'PENDING',
+                    due_date: calDate,
+                    days_remaining: diffDays,
+                    detail: `[${t.priority || 'HIGH'}] ${taskTitle} (Target ${calDate} • ${statusLbl})`
+                  };
+                  fresh14dTasks.push(item);
+                  if (diffDays <= 7) {
+                    briefing.upcoming_7d_milestones.push({
+                      category: 'Baby Aiden',
+                      detail: `${taskTitle} (Target ${calDate} • ${statusLbl})`
+                    });
+                  }
                 }
               });
             }
           });
+
+          // 2. Module E Vaccine glidepath
+          const modE = aState.modules?.module_e;
+          if (modE && Array.isArray(modE.vaccine_glidepath)) {
+            modE.vaccine_glidepath.forEach(v => {
+              if (v.status === 'COMPLETE' || v.status === 'ADMINISTERED') return;
+              const vDate = v.target_date;
+              if (!vDate) return;
+              const diffDays = diffDaysUtc(vDate);
+              if (diffDays === null) return;
+
+              if (diffDays >= -14 && diffDays <= 14) {
+                const statusLbl = diffDays > 0 ? `T-${diffDays}d` : (diffDays === 0 ? 'TODAY' : `DUE +${Math.abs(diffDays)}d`);
+                const item = {
+                  id: v.id,
+                  category: 'Baby Aiden',
+                  priority: 'HIGH',
+                  status: v.status || 'SCHEDULED',
+                  due_date: vDate,
+                  days_remaining: diffDays,
+                  detail: `[HIGH] ${v.vaccine} (Target ${vDate} • ${statusLbl})`
+                };
+                fresh14dTasks.push(item);
+                if (diffDays <= 7) {
+                  briefing.upcoming_7d_milestones.push({
+                    category: 'Baby Aiden',
+                    detail: `${v.vaccine} (Target ${vDate} • ${statusLbl})`
+                  });
+                }
+              }
+            });
+          }
+
+          fresh14dTasks.sort((a, b) => a.days_remaining - b.days_remaining);
+          briefing.upcoming_14d_tasks.push(...fresh14dTasks);
+          briefing.aiden_nrmc.upcoming_14d_tasks = fresh14dTasks;
+          briefing.aiden_nrmc.profile = aState.profile || briefing.aiden_nrmc.profile;
+          briefing.aiden_nrmc.command_anchors = aState.command_anchors || briefing.aiden_nrmc.command_anchors;
         }
       } catch (err) {
         console.warn('[Briefing Aiden Ingest Warning]:', err.message);

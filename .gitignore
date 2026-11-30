@@ -4,3 +4,17 @@ node_modules/
 Thumbs.db
 __pycache__/
 *.pyc
+
+# Local SQLite databases & journals (prevent multi-MB binary packfile bloat)
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+core_state/*.db
+core_state/*.db-journal
+core_state/*.db-wal
+core_state/*.db-shm
+
+# Ephemeral tunnel cache
+core_state/*tunnel_url.json
+

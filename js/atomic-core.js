@@ -590,6 +590,10 @@ export class AtomicCoreVisualizer {
           }
           return val;
         }
+        if (val && val.includes('daily-executive-dashboard.onrender.com')) {
+          try { localStorage.removeItem(key); } catch (e) {}
+          return defaultRelPath;
+        }
         if (
           !val ||
           val.includes('127.0.0.1') ||
@@ -619,7 +623,7 @@ export class AtomicCoreVisualizer {
         inclination: { x: 0.28, y: 0.30, z: 0.14 },
         color: 0x00f0ff,
         glowHex: '#00f0ff',
-        url: localStorage.getItem('hub_url_executive') || 'https://daily-executive-dashboard.onrender.com/',
+        url: resolveCloudUrl('hub_url_executive', (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') ? 'http://localhost:3001/' : 'https://occasions-baptist-supplemental-grounds.trycloudflare.com/'),
         icon: '🎖️'
       },
       {
@@ -667,7 +671,7 @@ export class AtomicCoreVisualizer {
         inclination: { x: -0.22, y: -0.28, z: 0.26 },
         color: 0x10b981,
         glowHex: '#10b981',
-        url: localStorage.getItem('hub_url_trip') || 'https://daily-executive-dashboard.onrender.com/trip-planner/',
+        url: resolveCloudUrl('hub_url_trip', (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') ? 'http://localhost:3001/trip-planner/' : 'https://occasions-baptist-supplemental-grounds.trycloudflare.com/trip-planner/'),
         icon: '🏕️'
       },
       {
@@ -683,7 +687,7 @@ export class AtomicCoreVisualizer {
         inclination: { x: 0.24, y: -0.22, z: -0.25 },
         color: 0xf43f5e,
         glowHex: '#f43f5e',
-        url: localStorage.getItem('hub_url_mackie') || 'https://daily-executive-dashboard.onrender.com/mackie/',
+        url: resolveCloudUrl('hub_url_mackie', (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') ? 'http://localhost:3001/mackie/' : 'https://occasions-baptist-supplemental-grounds.trycloudflare.com/mackie/'),
         icon: '🗓️'
       },
       {
@@ -1157,15 +1161,22 @@ export class AtomicCoreVisualizer {
         }
       });
 
+      let hoverPrefetch = null;
       circleEl.addEventListener('mouseenter', () => {
         sfx.playHover();
         this.hoveredDeck = dash.id;
+        if (window.dashboardMgr && dash.id !== 'core' && dash.id !== 'telemetry') {
+          hoverPrefetch = setTimeout(() => {
+            try { window.dashboardMgr.ensureIframeLoaded(dash.id); } catch (e) {}
+          }, 300);
+        }
       });
 
       circleEl.addEventListener('mouseleave', () => {
+        if (hoverPrefetch) clearTimeout(hoverPrefetch);
         if (this.hoveredDeck === dash.id) {
           this.hoveredDeck = null;
-    this.sidebarHoveredDeck = null;
+          this.sidebarHoveredDeck = null;
         }
       });
 
