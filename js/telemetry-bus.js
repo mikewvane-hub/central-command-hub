@@ -13,7 +13,7 @@ export const FLEET_PROJECTS = {
     category: 'Vehicle Telemetry & Powertrain',
     type: 'local',
     defaultPort: 3009,
-    url: './dashboards/garage/index.html?v=42.0',
+    url: './dashboards/garage/index.html?v=43.0',
     devUrl: 'http://localhost:3009/'
   },
   'rental-asset-explorer': {

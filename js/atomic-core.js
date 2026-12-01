@@ -577,9 +577,9 @@ export class AtomicCoreVisualizer {
       try {
         const val = localStorage.getItem(key);
         if (key === 'hub_url_garage') {
-          if (!val || val.includes('localhost') || val.includes('127.0.0.1') || !val.includes('v=42.0')) {
-            localStorage.setItem('hub_url_garage', './dashboards/garage/index.html?v=42.0');
-            return './dashboards/garage/index.html?v=42.0';
+          if (!val || val.includes('localhost') || val.includes('127.0.0.1') || !val.includes('v=43.0')) {
+            localStorage.setItem('hub_url_garage', './dashboards/garage/index.html?v=43.0');
+            return './dashboards/garage/index.html?v=43.0';
           }
           return val;
         }
@@ -703,7 +703,7 @@ export class AtomicCoreVisualizer {
         inclination: { x: -0.26, y: 0.32, z: -0.15 },
         color: 0xf59e0b,
         glowHex: '#f59e0b',
-        url: resolveCloudUrl('hub_url_garage', './dashboards/garage/index.html?v=42.0'),
+        url: resolveCloudUrl('hub_url_garage', './dashboards/garage/index.html?v=43.0'),
         icon: '🛻'
       },
       {
