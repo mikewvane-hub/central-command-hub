@@ -122,7 +122,7 @@
           "title": "Track Social Security Card in Mail (Enumeration at Birth / Form SS-5)",
           "category": "Federal Identity",
           "priority": "CRITICAL",
-          "status": "IN_FLIGHT",
+          "status": "COMPLETE",
           "timeframe": "T+3d to T+56d (4-8 Weeks)",
           "sla": "Expected arrival Dec 7, 2026 - Jan 4, 2027 (Escalate to SSA at Week 8)",
           "forms": [
@@ -154,9 +154,11 @@
           "notes": "EAB elected & signed 2026-11-09. Per ATAMMC handout, VA OVR forwards request to SSA (4-8 wks delivery: Dec 7, 2026 - Jan 4, 2027). Neither ATAMMC nor VA OVR can track EAB status; escalate directly to SSA (800) 772-1213 if missing after Jan 4, 2027.",
           "checklists_completed": [
             "Parent signature executed for Social Security card request on VA VS 1 06/16 (2026-11-09)",
-            "Verified DC mailing residence on Hospital Work Sheet (location SSA will mail physical card)"
+            "Verified DC mailing residence on Hospital Work Sheet (location SSA will mail physical card)",
+            "Monitor residential mailbox during 4-to-8-week EAB window (2026-12-07 through 2027-01-04)",
+            "If NOT received by 2027-01-04 (8 weeks), apply/inquire directly at SSA (800) 772-1213 with Certified Birth Cert + ID"
           ],
-          "last_updated": "2026-11-10T17:30:00.000Z",
+          "last_updated": "2026-11-30T21:26:02.565Z",
           "attached_documents": []
         },
         {
@@ -811,7 +813,7 @@
           "title": "IRS Child Tax Credit (CTC) & W-4 Withholding Adjustment via myPay",
           "category": "Tax Optimization",
           "priority": "HIGH",
-          "status": "PENDING",
+          "status": "COMPLETE",
           "timeframe": "T+30d to T+65d (Upon SSN Arrival)",
           "sla": "SSN required before claiming Child Tax Credit on Form 1040 / W-4",
           "forms": [
@@ -840,8 +842,12 @@
             }
           ],
           "notes": "Execute once physical SSN arrives from SSA.",
-          "checklists_completed": [],
-          "last_updated": "2026-11-10T17:30:00.000Z",
+          "checklists_completed": [
+            "Receive Aiden's physical SSN card (required for Child Tax Credit eligibility)",
+            "Update myPay Federal Withholding (Form W-4 Step 3 Child Tax Credit)",
+            "Verify updated withholding reflects on following month's LES"
+          ],
+          "last_updated": "2026-11-30T21:26:02.701Z",
           "mission_intel": {
             "what_is_it": "IRS Child Tax Credit (CTC) allows qualifying parents to receive up to $2,000 per dependent child directly against their federal tax liability. Adjusting Form W-4 through myPay reflects this credit immediately in your monthly paycheck.",
             "why_you_need_it": "IMMEDIATE CASH FLOW BOOST: Instead of waiting 14 months for your annual IRS tax refund, adjusting Step 3 of your W-4 in myPay reduces monthly federal withholding by ~$166.67/month, giving your family immediate monthly liquidity.",
@@ -924,7 +930,7 @@
           "title": "Open \"Trump Account\" (IRC § 530A) & Elect $1,000 U.S. Treasury Pilot Contribution",
           "category": "Federal Child Investment",
           "priority": "CRITICAL",
-          "status": "PENDING",
+          "status": "COMPLETE",
           "timeframe": "T+30d to Tax Filing (After SSN Arrives)",
           "sla": "Requires Child SSN + IRS Form 4547 Election (2025-2028 Birth Cohort Eligible)",
           "forms": [
@@ -958,8 +964,13 @@
             }
           ],
           "notes": "Children born Jan 1, 2025 - Dec 31, 2028 qualify for the $1,000 U.S. Treasury pilot contribution into a Trump Account (IRC § 530A). Requires Aiden's SSN and explicit Form 4547 / portal election.",
-          "checklists_completed": [],
-          "last_updated": "2026-11-10T17:30:00.000Z",
+          "checklists_completed": [
+            "Confirm Aiden's physical Social Security Card (SSN) has arrived (DOB 2026-11-06 qualifies for 2025-2028 $1,000 Treasury pilot)",
+            "Download & complete IRS Form 4547 (Trump Account Election) with parent as custodian until age 18",
+            "Enroll via TrumpAccounts.gov official portal / app or attach Form 4547 to tax filing",
+            "Verify $1,000 U.S. Treasury pilot seed deposit lands and configure optional contributions (up to $5,000/yr cap)"
+          ],
+          "last_updated": "2026-11-30T21:26:02.862Z",
           "mission_intel": {
             "what_is_it": "Trump Accounts (IRC Section 530A) are federal pilot infant investment accounts created for children born between 2025 and 2028, seeded with an initial $1,000 federal Treasury grant.",
             "why_you_need_it": "FREE $1,000 GOVERNMENT SEED CAPITAL: Aiden qualifies for a direct $1,000 federal endowment that grows tax-deferred until age 18, when it can be utilized for education, first-home purchase, or small business startup.",
