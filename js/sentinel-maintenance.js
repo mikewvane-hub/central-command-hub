@@ -186,34 +186,78 @@ export class SentinelMaintenanceEngine {
   async auditEndpoints() {
     const results = {};
 
+    // Check backend /api/telemetry first when running on local Express server
+    let serverTelemetryMap = null;
+    if (this.isBrowser) {
+      const isStaticHost = window.location.protocol === 'file:' || window.location.hostname.endsWith('.github.io');
+      if (!isStaticHost && typeof fetch === 'function') {
+        try {
+          const resp = await fetch('/api/telemetry', { cache: 'no-store', signal: AbortSignal.timeout(4000) });
+          if (resp.ok) {
+            const data = await resp.json();
+            if (Array.isArray(data.results)) {
+              serverTelemetryMap = {};
+              data.results.forEach(r => { serverTelemetryMap[r.id] = r; });
+            }
+          }
+        } catch (_) {}
+      }
+    }
+
+    const renderFallbacks = {
+      executive: 'https://daily-executive-dashboard.onrender.com/',
+      trip: 'https://daily-executive-dashboard.onrender.com/trip-planner/',
+      mackie: 'https://daily-executive-dashboard.onrender.com/mackie/'
+    };
+
     for (const [projectId, projectMeta] of Object.entries(FLEET_PROJECTS)) {
       const probeStart = Date.now();
       let status = 'HEALTHY';
       let latencyMs = 0;
       let tunnelActive = true;
       const activeIssues = [];
+      let resolvedUrl = (this.dashboardMgr && this.dashboardMgr.urls?.[projectMeta.deckId]) || projectMeta.url;
 
       try {
-        const targetUrl = (this.dashboardMgr && this.dashboardMgr.urls?.[projectMeta.deckId]) || projectMeta.url;
+        const srv = serverTelemetryMap?.[projectMeta.deckId];
+        if (srv && srv.status === 'ONLINE') {
+          status = 'HEALTHY';
+          latencyMs = srv.latencyMs || 15;
+          resolvedUrl = srv.activeUrl || srv.url || resolvedUrl;
+        } else {
+          // Perform browser probe check
+          let probeResult = await this.pingTargetUrl(resolvedUrl);
+          latencyMs = Date.now() - probeStart;
 
-        // Perform probe check
-        const probeResult = await this.pingTargetUrl(targetUrl);
-        latencyMs = Date.now() - probeStart;
+          // Failover to Render cloud or static fallback if primary tunnel URL is unreachable
+          if (!probeResult.ok && renderFallbacks[projectMeta.deckId] && resolvedUrl !== renderFallbacks[projectMeta.deckId]) {
+            const fallbackStart = Date.now();
+            const fallbackProbe = await this.pingTargetUrl(renderFallbacks[projectMeta.deckId]);
+            if (fallbackProbe.ok) {
+              probeResult = fallbackProbe;
+              latencyMs = Date.now() - fallbackStart;
+              resolvedUrl = renderFallbacks[projectMeta.deckId];
+              if (this.dashboardMgr && this.dashboardMgr.urls) {
+                this.dashboardMgr.urls[projectMeta.deckId] = resolvedUrl;
+              }
+            }
+          }
 
-        if (!probeResult.ok) {
-          if (probeResult.timedOut || latencyMs > 3500) {
-            status = 'DEGRADED';
-            activeIssues.push({
-              code: 'ENDPOINT_LATENCY_HIGH',
-              description: `High latency (${latencyMs}ms) detected on ${projectMeta.name}`
-            });
-          } else {
-            status = 'DOWN';
-            tunnelActive = false;
-            activeIssues.push({
-              code: 'ENDPOINT_UNREACHABLE',
-              description: `Endpoint ${targetUrl} returned HTTP status ${probeResult.status || 'UNREACHABLE'}`
-            });
+          if (!probeResult.ok) {
+            if (probeResult.timedOut || latencyMs > 3500) {
+              status = 'DEGRADED';
+              activeIssues.push({
+                code: 'ENDPOINT_LATENCY_HIGH',
+                description: `High latency (${latencyMs}ms) detected on ${projectMeta.name}`
+              });
+            } else {
+              status = 'DOWN';
+              tunnelActive = false;
+              activeIssues.push({
+                code: 'ENDPOINT_UNREACHABLE',
+                description: `Endpoint ${resolvedUrl} returned HTTP status ${probeResult.status || 'UNREACHABLE'}`
+              });
+            }
           }
         }
       } catch (err) {
@@ -231,7 +275,7 @@ export class SentinelMaintenanceEngine {
           port: projectMeta.defaultPort,
           tunnelActive,
           latencyMs,
-          url: projectMeta.url
+          url: resolvedUrl
         },
         activeIssues
       });

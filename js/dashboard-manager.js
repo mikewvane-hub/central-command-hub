@@ -286,8 +286,8 @@ export class DashboardManager {
       try {
         const stored = localStorage.getItem(key);
         if (!stored) return defaultCloud;
-        // Purge dead onrender.com URLs (Render free tier suspended)
-        if (stored.includes('daily-executive-dashboard.onrender.com')) {
+        // Purge ephemeral trycloudflare.com URLs from localStorage so expired tunnels never stick
+        if (stored.includes('.trycloudflare.com')) {
           localStorage.removeItem(key);
           return defaultCloud;
         }
@@ -332,15 +332,15 @@ export class DashboardManager {
 
     const getInitialExecutiveUrl = () => {
       if (isLocalHostPage) return 'http://localhost:3001/';
-      return 'https://pearl-michael-limiting-certified.trycloudflare.com/';
+      return 'https://daily-executive-dashboard.onrender.com/';
     };
     const getInitialTripUrl = () => {
       if (isLocalHostPage) return 'http://localhost:3001/trip-planner/';
-      return 'https://pearl-michael-limiting-certified.trycloudflare.com/trip-planner/';
+      return 'https://daily-executive-dashboard.onrender.com/trip-planner/';
     };
     const getInitialMackieUrl = () => {
       if (isLocalHostPage) return 'http://localhost:3001/mackie/';
-      return 'https://pearl-michael-limiting-certified.trycloudflare.com/mackie/';
+      return 'https://daily-executive-dashboard.onrender.com/mackie/';
     };
 
     const sanitizeFinancialUrl = () => {
