@@ -1,7 +1,7 @@
 {
   "meta": {
     "version": "1.0.0-UNIFIED",
-    "last_updated": "2026-11-10T23:11:59.036661+00:00",
+    "last_updated": "2026-12-01T15:28:43.049Z",
     "timezone": "America/New_York",
     "status": "ONLINE"
   },
@@ -162,6 +162,52 @@
         },
         "body_type": "4W",
         "condition": "USED"
+      },
+      {
+        "id": "travel_trailer",
+        "name": "Travel Trailer / Camper (Bay 3)",
+        "tag": "Reserved Camper Slot • Empty Shell",
+        "vin": null,
+        "plate": null,
+        "odometer": null,
+        "oil_life_pct": null,
+        "last_service_date": null,
+        "last_service_mileage": null,
+        "service_milestones": {
+          "wheel_bearings": {
+            "due_mileage": null,
+            "status": "STANDBY",
+            "spec": "12-Month / 12,000 mi Axle Bearing Repack"
+          },
+          "roof_seals": {
+            "due_date": null,
+            "status": "STANDBY",
+            "spec": "Dicor Lap Sealant & Roof Seam Inspection"
+          },
+          "electric_brakes": {
+            "due_date": null,
+            "status": "STANDBY",
+            "spec": "Electric Drum Magnets & Breakaway Test"
+          },
+          "lp_gas_system": {
+            "due_date": null,
+            "status": "STANDBY",
+            "spec": "2-Stage Regulator & Tank Certification"
+          }
+        },
+        "registration": {
+          "state": null,
+          "plate": null,
+          "tabs_expiration": null,
+          "status": "PENDING_INPUT"
+        },
+        "insurance": {
+          "carrier": "Pending Input",
+          "policy_id": null,
+          "status": "PENDING_INPUT"
+        },
+        "is_camper": true,
+        "is_empty_slot": true
       }
     ]
   },
