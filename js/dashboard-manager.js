@@ -311,13 +311,13 @@ export class DashboardManager {
     };
 
     const sanitizeGarageUrl = () => {
-      const LATEST_GARAGE_URL = './dashboards/garage/index.html?v=43.0';
+      const LATEST_GARAGE_URL = './dashboards/garage/index.html?v=44.0';
       try {
         const stored = localStorage.getItem('hub_url_garage');
         const validation = stored ? validateDashboardUrl(stored) : { valid: false };
         // If stored URL points to localhost/127.0.0.1 (which breaks on mobile/GitHub Pages),
         // fails validation, or has old version, ALWAYS reset to reliable relative path!
-        if (!validation.valid || !stored || stored.includes('localhost') || stored.includes('127.0.0.1') || !stored.includes('v=43.0')) {
+        if (!validation.valid || !stored || stored.includes('localhost') || stored.includes('127.0.0.1') || !stored.includes('v=44.0')) {
           localStorage.setItem('hub_url_garage', LATEST_GARAGE_URL);
           return LATEST_GARAGE_URL;
         }
@@ -1520,7 +1520,7 @@ export class DashboardManager {
       iframe.src = targetUrl;
     } else if (deckId === 'garage') {
       const hasLocalhostMismatch = iframe.src.includes('localhost') && window.location.hostname !== 'localhost';
-      if (!iframe.src.includes('v=43.0') || hasLocalhostMismatch) {
+      if (!iframe.src.includes('v=44.0') || hasLocalhostMismatch) {
         iframe.src = targetUrl;
       }
     } else if (deckId === 'financial') {
@@ -1546,7 +1546,7 @@ export class DashboardManager {
     const iframe = document.getElementById(`iframe-${deckId}`);
     if (iframe) {
       sfx.playClick();
-      let targetUrl = this.urls[deckId] || (deckId === 'garage' ? './dashboards/garage/index.html?v=43.0' : deckId === 'aiden' ? './dashboards/aiden/index.html?v=2.9.2' : deckId === 'financial' ? (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' ? 'http://localhost:3008/' : './dashboards/financial/index.html?v=3.0.0') : '');
+      let targetUrl = this.urls[deckId] || (deckId === 'garage' ? './dashboards/garage/index.html?v=44.0' : deckId === 'aiden' ? './dashboards/aiden/index.html?v=2.9.2' : deckId === 'financial' ? (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' ? 'http://localhost:3008/' : './dashboards/financial/index.html?v=3.0.0') : '');
       if (targetUrl) {
         const cleanBase = targetUrl.split(/[?&]_t=/)[0];
         const separator = cleanBase.includes('?') ? '&' : '?';
@@ -1571,7 +1571,7 @@ export class DashboardManager {
     if (window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
       if (finalUrl.includes('localhost') || finalUrl.includes('127.0.0.1')) {
         console.warn(`[Hub Protection] Preventing localhost URL for ${deckId} in mobile/remote environment.`);
-        if (deckId === 'garage') finalUrl = './dashboards/garage/index.html?v=43.0';
+        if (deckId === 'garage') finalUrl = './dashboards/garage/index.html?v=44.0';
         else if (deckId === 'rental') finalUrl = './dashboards/rental/index.html';
         else if (deckId === 'financial') finalUrl = './dashboards/financial/index.html';
         else if (deckId === 'aiden') finalUrl = './dashboards/aiden/index.html?v=2.9.2';

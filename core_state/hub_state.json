@@ -1,7 +1,7 @@
 {
   "meta": {
     "version": "1.0.0-UNIFIED",
-    "last_updated": "2026-12-01T15:28:43.049Z",
+    "last_updated": "2026-12-01T21:15:58.452Z",
     "timezone": "America/New_York",
     "status": "ONLINE"
   },
@@ -165,24 +165,45 @@
       },
       {
         "id": "travel_trailer",
-        "name": "Travel Trailer / Camper (Bay 3)",
-        "tag": "Reserved Camper Slot • Empty Shell",
+        "name": "Palomino Puma Camping Edition 16DSCE",
+        "tag": "Single-Axle Travel Trailer • Pending Delivery",
         "vin": null,
         "plate": null,
         "odometer": null,
         "oil_life_pct": null,
         "last_service_date": null,
         "last_service_mileage": null,
+        "factory_specs": {
+          "dry_weight_lbs": 3629,
+          "gvwr_lbs": 5130,
+          "cargo_capacity_lbs": 1501,
+          "hitch_weight_lbs": 440,
+          "exterior_box_length": "19' 1\"",
+          "exterior_overall_length": "~22' 0\"",
+          "exterior_width": "7' 6\"",
+          "exterior_height": "10' 5\"",
+          "awning_length": "14'",
+          "slides": 1,
+          "sleeps": 4,
+          "fresh_water_gal": 34,
+          "grey_water_gal": 30,
+          "black_water_gal": 30,
+          "lp_capacity": "1 x 20 lb",
+          "electrical_service": "30A",
+          "air_conditioner": "13,500 BTU GE",
+          "water_heater": "6-Gallon GE Gas/Electric",
+          "axle": "Single Axle"
+        },
         "service_milestones": {
           "wheel_bearings": {
             "due_mileage": null,
             "status": "STANDBY",
-            "spec": "12-Month / 12,000 mi Axle Bearing Repack"
+            "spec": "Single Axle 12-Month / 12,000 mi Bearing Repack"
           },
           "roof_seals": {
             "due_date": null,
             "status": "STANDBY",
-            "spec": "Dicor Lap Sealant & Roof Seam Inspection"
+            "spec": "Dicor Lap Sealant, GE A/C & Slide Seal Check"
           },
           "electric_brakes": {
             "due_date": null,
@@ -192,7 +213,7 @@
           "lp_gas_system": {
             "due_date": null,
             "status": "STANDBY",
-            "spec": "2-Stage Regulator & Tank Certification"
+            "spec": "20 lb LP Tank, 6-Gal Water Heater & Tank Sanitize"
           }
         },
         "registration": {
@@ -207,7 +228,7 @@
           "status": "PENDING_INPUT"
         },
         "is_camper": true,
-        "is_empty_slot": true
+        "is_empty_slot": false
       }
     ]
   },
