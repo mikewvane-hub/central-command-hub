@@ -1016,7 +1016,7 @@ function generateSentinelDossier() {
       id: 'fleet-asset-manager',
       name: 'Garage And Fleet Asset Manager',
       deckId: 'garage',
-      route: `http://localhost:${PORT}/dashboards/garage/index.html?v=41.0`,
+      route: `http://localhost:${PORT}/dashboards/garage/index.html?v=42.0`,
       port: 3009,
       type: 'Local Subsystem',
       desc: 'OBD-II vehicle telemetry, maintenance logs, 3D model visualization.'
@@ -1161,7 +1161,7 @@ function generateSentinelDossier() {
 
   md += `---\n\n`;
   md += `## 🏗️ CORE CODEBASE INVENTORY & ARCHITECTURAL CHECKSUMS\n\n`;
-  md += `- **Frontend UI Shell:** \`index.html\` (Cache Buster: \`v=41.0\`, Sandboxed Iframes)\n`;
+  md += `- **Frontend UI Shell:** \`index.html\` (Cache Buster: \`v=42.0\`, Sandboxed Iframes)\n`;
   md += `- **Styling System:** \`css/hub-style.css\` & \`css/atomic-theme.css\` (Cyber-tactical theme)\n`;
   md += `- **Client Modules (ESM):**\n`;
   md += `  - \`js/app.js\`: Central orchestrator and subsystem lifecycle\n`;

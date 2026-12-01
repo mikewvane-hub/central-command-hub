@@ -577,9 +577,9 @@ export class AtomicCoreVisualizer {
       try {
         const val = localStorage.getItem(key);
         if (key === 'hub_url_garage') {
-          if (!val || val.includes('localhost') || val.includes('127.0.0.1') || !val.includes('v=41.0')) {
-            localStorage.setItem('hub_url_garage', './dashboards/garage/index.html?v=41.0');
-            return './dashboards/garage/index.html?v=41.0';
+          if (!val || val.includes('localhost') || val.includes('127.0.0.1') || !val.includes('v=42.0')) {
+            localStorage.setItem('hub_url_garage', './dashboards/garage/index.html?v=42.0');
+            return './dashboards/garage/index.html?v=42.0';
           }
           return val;
         }
@@ -694,7 +694,7 @@ export class AtomicCoreVisualizer {
         id: 'garage',
         name: 'GARAGE & FLEET ASSET COMMAND',
         shortTitle: 'GARAGE & FLEET',
-        orbitTag: 'BAY 01-02',
+        orbitTag: 'BAY 01-03',
         code: 'POWERTRAIN & TELEMETRY',
         orbitRadius: 7.9,
         horizontalStretch: 1.32,
@@ -703,7 +703,7 @@ export class AtomicCoreVisualizer {
         inclination: { x: -0.26, y: 0.32, z: -0.15 },
         color: 0xf59e0b,
         glowHex: '#f59e0b',
-        url: resolveCloudUrl('hub_url_garage', './dashboards/garage/index.html?v=41.0'),
+        url: resolveCloudUrl('hub_url_garage', './dashboards/garage/index.html?v=42.0'),
         icon: '🛻'
       },
       {
@@ -1163,7 +1163,7 @@ export class AtomicCoreVisualizer {
 
       let hoverPrefetch = null;
       circleEl.addEventListener('mouseenter', () => {
-        sfx.playHover();
+        if (typeof sfx?.playHover === 'function') sfx.playHover();
         this.hoveredDeck = dash.id;
         if (window.dashboardMgr && dash.id !== 'core' && dash.id !== 'telemetry') {
           hoverPrefetch = setTimeout(() => {
